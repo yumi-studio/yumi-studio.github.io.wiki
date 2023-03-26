@@ -1,1 +1,1 @@
-From yumi with love <3
+From yumi with love <3 guide to help beginner deal with life
