@@ -9,6 +9,11 @@ Progressive Web Application (PWA) là một ứng dụng web có thể hoạt đ
 #### a. Khả năng hỗ trợ của trình duyệt
 - Các trình duyệt hiện đại hầu hết đều hỗ trợ khả năng cài đặt ứng dụng PWA, tuy nhiên vẫn còn khá hạn chế trên một số trình duyệt và thiết bị của nhà Apple (iOS Chrome, iOS Safari)
 - Do phụ thuộc vào trình duyệt nên bản chất PWA là một trang web hoạt động và hiển thị như một ứng dụng nhưng không hoàn hảo như một ứng dụng được cài đặt từ các hệ thống app store (Play Store, Apple Store, etc)
+#### b. Trang web được bảo mật
+- Tức là trang web của bạn phải được truy cập qua giao thức được bảo mật
+  - VD: https://example.com => OK.
+  - VD: http://example.com => Not OK.
+- Đối với developer, http://localhost hoặc http://127.0.0.1/ được nghiễm nhiên coi là được truy cập qua giao thức an toàn, vậy nên hãy tận dụng điều này
 
 ### 2. Thiết lập manifest.json
 File `manifest.json` cung cấp thông tin về ứng dụng như tên, icon, màu chủ đề (theme color), và cách hoạt động khi thêm vào màn hình chính.
@@ -82,8 +87,57 @@ Sau khi truy cập trang web bằng trình duyệt desktop, nếu thấy trên t
 
 ![image](https://github.com/user-attachments/assets/58467537-44de-47b2-927f-6c0b908ae73d)
 
-- Trên trình duyệt mobile, thể thông qua hành động "Add to homescreen" hay "Thêm vào màn hình chính" để thực hiện cài đặt pwa app. Tuy nhiên cách này khá thủ công nên ta đến với bước tiếp theo
+Có thể kiểm tra tính khả dụng PWA qua công cụ developer tools (F12), mở đến tab Application > Manifest. Bạn sẽ thấy thông tin PWA hiển thị nếu quá trình thiết lập đúng.
+
+- Trên trình duyệt mobile, thể thông qua hành động "Add to homescreen" hay "Thêm vào màn hình chính" để thực hiện cài đặt pwa app. Tuy nhiên cách này khá thủ công nên ta đến với bước tiếp theo.
 
 ### 4. Viết script bật popup thông báo cài đặt ứng dụng
+- Hầu hết trong các trường hợp, nếu manifest.json đã được trình duyệt đọc thì một popup đặc biệt theo trình duyệt sẽ tự bật lên và gợi ý người dùng cài đặt PWA app vào thiết bị. Tuy nhiên nếu không được bật tự động, developer cần tích hợp vào website giúp người dùng cài đặt được app.
+
+```html
+<body>
+    <button id="install_pwa">Cài đặt App</button>
+    <script type="module" defer>
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            deferredPrompt = e;
+        });
+        document.querySelector('#install_pwa').addEventListener('click', (ev) => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(choiceResult => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted PWA ');
+                    } else {
+                        console.log('User dismissed PWA');
+                    }
+                    deferredPrompt = null;
+                })
+            }
+        });
+    </script>
+</body>
+```
+
+Giải thích
+- Khai báo biến `deferredPrompt` sử dụng để chứa đối tượng event bắt được khi window kích hoạt event `beforeinstallprompt`. Sau đó gán sự kiện click vào nút `Cài đặt App`, khi người dùng click vào nút, gọi tới hàm `promt()` của `deferredPrompt` để kích hoạt popup cài đặt app của trình duyệt
+- `beforeinstallprompt` là một event nằm trong chu trình cài đặt ứng dụng PWA, event này được kích hoạt khi trang web thỏa mãn để cài đặt PWA app và người dùng chưa từng cài đặt bao giờ
+- `beforeinstallprompt` không phải là một event được hỗ trợ trên toàn bộ các trình duyệt và nền tảng thiết bị
+  - Trình duyệt có hỗ trợ
+    - Google Chrome: Hỗ trợ trên cả desktop và mobile (Android).
+    - Microsoft Edge: Hỗ trợ trên cả desktop và mobile.
+    - Samsung Internet: Hỗ trợ trên các thiết bị Samsung chạy Android.
+    - Opera: Hỗ trợ tốt trên các phiên bản Chromium của Opera.
+  - Trình duyệt không hỗ trợ hoặc khá hạn chế
+    - Safari (iOS và macOS): Hiện tại không hỗ trợ sự kiện `beforeinstallprompt`. Trên iOS, việc cài đặt PWA phải được thực hiện thông qua chức năng "Add to Home Screen" mà không có sự can thiệp của developer.
+    - Firefox: Mặc dù hỗ trợ PWA nhưng không cung cấp sự kiện `beforeinstallprompt` cho đến nay. Người dùng vẫn có thể cài đặt PWA thông qua giao diện của trình duyệt.
+  - Thiết bị có hỗ trợ
+    - Android: Sự kiện `beforeinstallprompt` được hỗ trợ đầy đủ trên các trình duyệt như Chrome và các trình duyệt dựa trên Chromium. Android cung cấp trải nghiệm tốt nhất cho việc cài đặt và quản lý PWA thông qua sự kiện này.
+    - iOS: Apple không hỗ trợ sự kiện này, do đó không có cách nào để hiển thị một lời nhắc cài đặt PWA được tùy chỉnh trên các thiết bị iOS. Tuy nhiên, người dùng vẫn có thể cài đặt PWA thủ công qua nút "Add to Home Screen" từ trình duyệt Safari.
+    - Desktop (Windows, macOS, Linux): Sự hỗ trợ của các trình duyệt desktop phụ thuộc vào trình duyệt và hệ điều hành. Chrome và Edge trên desktop hỗ trợ tốt, trong khi Safari trên macOS không hỗ trợ.
+    
+Để hướng dẫn người dùng iOS cài đặt PWA app, developer nên tích hợp vào web các hướng dẫn cho người dùng biết cách để cài đặt PWA app trên thiết bị của họ
+
+### 5. Service Worker
 
 (to be continue...)
