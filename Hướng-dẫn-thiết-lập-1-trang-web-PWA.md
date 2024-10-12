@@ -139,5 +139,13 @@ Giải thích
 Để hướng dẫn người dùng iOS cài đặt PWA app, developer nên tích hợp vào web các hướng dẫn cho người dùng biết cách để cài đặt PWA app trên thiết bị của họ
 
 ### 5. Service Worker
+Service Worker (SW) là một tập mã javascript được chạy dưới nền của trình duyệt, nghĩa là khi trang web không được truy cập thì đoạn mã js này vẫn được trình duyệt chạy dưới nền.
 
+**5.1. Các tính năng chính của SW:**
+- Quản lý Cache: SW cho phép bạn lưu trữ tài nguyên (như HTML, CSS, JavaScript, hình ảnh) để giảm thời gian tải và cung cấp trải nghiệm offline.
+- Chạy Nền: Service Worker có thể thực hiện các tác vụ như gửi thông báo đẩy (push notification) mà không cần mở trang web
+- Kiểm soát Yêu cầu Mạng: Bạn có thể can thiệp vào các yêu cầu mạng để thực hiện các hành động tùy chỉnh, như chuyển hướng yêu cầu hoặc trả về dữ liệu từ cache.
+- Offline Functionality: Bằng cách sử dụng cache, bạn có thể cho phép người dùng truy cập vào trang web của bạn ngay cả khi không có kết nối Internet.
+
+**5.2. Đăng ký service worker vào trình duyệt:**
 (to be continue...)
