@@ -139,13 +139,52 @@ Giải thích
 Để hướng dẫn người dùng iOS cài đặt PWA app, developer nên tích hợp vào web các hướng dẫn cho người dùng biết cách để cài đặt PWA app trên thiết bị của họ
 
 ### 5. Service Worker
-Service Worker (SW) là một tập mã javascript được chạy dưới nền của trình duyệt, nghĩa là khi trang web không được truy cập thì đoạn mã js này vẫn được trình duyệt chạy dưới nền.
+**5.1. Service Worker là gì?**
+Service Worker (SW) là một tập mã javascript được chạy dưới nền của trình duyệt và tách biệt với web application, và không cần mạng vẫn có thể hoạt động được.
+**5.2. Các tính năng chính của SW:**
+- Caching và quản lý tài nguyên: Service Worker có thể lưu trữ các tài nguyên (HTML, CSS, JavaScript, hình ảnh, v.v.) vào bộ nhớ cache. Khi người dùng truy cập lại, Service Worker có thể phục vụ các tài nguyên đó từ bộ nhớ cache thay vì tải lại từ mạng, giúp tăng tốc độ tải và giảm băng thông.
+- Hỗ trợ hoạt động ngoại tuyến: Bằng cách lưu trữ các tài nguyên trong bộ nhớ cache, Service Worker cho phép trang web hoặc ứng dụng tiếp tục hoạt động ngay cả khi người dùng bị mất kết nối internet.
+- Push Notifications: Service Worker có thể nhận thông báo đẩy từ máy chủ và hiển thị cho người dùng ngay cả khi ứng dụng không mở.
+- Background Sync: Cho phép ứng dụng hoàn thành các tác vụ (như đồng bộ dữ liệu) ngay cả khi người dùng không mở trang web, giúp cải thiện trải nghiệm người dùng trong các ứng dụng có chức năng gửi dữ liệu.
 
-**5.1. Các tính năng chính của SW:**
-- Quản lý Cache: SW cho phép bạn lưu trữ tài nguyên (như HTML, CSS, JavaScript, hình ảnh) để giảm thời gian tải và cung cấp trải nghiệm offline.
-- Chạy Nền: Service Worker có thể thực hiện các tác vụ như gửi thông báo đẩy (push notification) mà không cần mở trang web
-- Kiểm soát Yêu cầu Mạng: Bạn có thể can thiệp vào các yêu cầu mạng để thực hiện các hành động tùy chỉnh, như chuyển hướng yêu cầu hoặc trả về dữ liệu từ cache.
-- Offline Functionality: Bằng cách sử dụng cache, bạn có thể cho phép người dùng truy cập vào trang web của bạn ngay cả khi không có kết nối Internet.
+**5.2. Vòng đời của một Service Worker**
+1. Register: Đầu tiên, Service Worker được đăng ký bằng cách gọi hàm `navigator.serviceWorker.register()` từ tệp JavaScript của trang web.
+2. Install: Khi Service Worker được tải lần đầu, nó sẽ vào trạng thái "Installing". Trong bước này, bạn có thể sử dụng sự kiện `install` để thiết lập bộ nhớ cache ban đầu.
+3. Activate: Sau khi cài đặt, Service Worker chuyển sang trạng thái "activating". Trong bước này, bạn có thể xóa bộ nhớ cache cũ và chuẩn bị cho Service Worker hoạt động.
+4. Fetch: Sau khi được kích hoạt, Service Worker có thể chặn các yêu cầu mạng và phục vụ tài nguyên từ bộ nhớ cache, hoặc tải tài nguyên mới từ mạng.
 
-**5.2. Đăng ký service worker vào trình duyệt:**
+**5.3. Đăng ký Service Worker**
+> Lưu ý: Để đăng ký cho một SW chạy thì trang web phải được truy cập qua giao thức được bảo mật (https hoặc localhost). Và không thể chạy service worker trong chế độ riêng tư.
+> Lưu ý: Do phụ thuộc vào trình duyệt nên vẫn sẽ có khả năng trình duyệt không hỗ trợ hoặc chỉ khả năng hỗ trợ khá hạn chế ở những phiên bản cập nhật mới
+
+```html
+...
+<body>
+    ...
+    <script type="module" defer>
+        ...
+        if ('serviceWorker' in navigator) {
+            console.log('Trình duyệt có hỗ trợ Service Worker');
+            window.addEventListener('load', async (ev) => {
+                try {
+                    const registration = await navigator.serviceWorker.register('/my-pwa-sw.js');
+                    console.log('Service Worker đã được đăng ký với phạm vi URL: ', registration.scope);
+                    registration.addEventListener('updatefound', () => {
+                        console.log('Service Worker có phiên bản mới');
+                    })
+                } catch (err) {
+                    console.log('Service Worker đăng ký thất bại', err);
+                }
+            });
+        } else {
+            console.log('Trình duyệt không hỗ trợ Service Worker hoặc đang ở chế độ riêng tư');
+        }
+    </script>
+    ...
+</body>
+```
+Kết quả khi tải lại trang, kiểm tra console log và mục Application > Service Worker
+![image](https://github.com/user-attachments/assets/da1f000c-082e-41ab-954c-e00f67c6c705)
+![image](https://github.com/user-attachments/assets/3895aca1-af37-4b7a-af39-7e05fc9412e2)
+
 (to be continue...)
