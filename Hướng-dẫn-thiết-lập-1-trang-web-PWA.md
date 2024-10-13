@@ -140,7 +140,9 @@ Giải thích
 
 ### 5. Service Worker
 **5.1. Service Worker là gì?**
+
 Service Worker (SW) là một tập mã javascript được chạy dưới nền của trình duyệt và tách biệt với web application, và không cần mạng vẫn có thể hoạt động được.
+
 **5.2. Các tính năng chính của SW:**
 - Caching và quản lý tài nguyên: Service Worker có thể lưu trữ các tài nguyên (HTML, CSS, JavaScript, hình ảnh, v.v.) vào bộ nhớ cache. Khi người dùng truy cập lại, Service Worker có thể phục vụ các tài nguyên đó từ bộ nhớ cache thay vì tải lại từ mạng, giúp tăng tốc độ tải và giảm băng thông.
 - Hỗ trợ hoạt động ngoại tuyến: Bằng cách lưu trữ các tài nguyên trong bộ nhớ cache, Service Worker cho phép trang web hoặc ứng dụng tiếp tục hoạt động ngay cả khi người dùng bị mất kết nối internet.
@@ -189,6 +191,7 @@ Kết quả kiểm tra console log và mục `Application > Service Worker`
 ![image](https://github.com/user-attachments/assets/3895aca1-af37-4b7a-af39-7e05fc9412e2)
 
 **5.4. Service Worker Workbox**
+
 Mặc dù các trình duyệt web có hỗ trợ SW đồng thời cũng cung cấp các công cụ cần thiết để làm việc với SW, tuy nhiên để phát triển và tích hợp lại từ đầu sẽ tốn thời gian để tìm hiểu, đôi khi khá phức tạp.
 Để giải quyết vấn đề này, Google cung cấp bộ công cụ và thư viện có sẵn để làm việc với SW hiệu quả hơn.
 Xem thêm tại [đây](https://developer.chrome.com/docs/workbox)
