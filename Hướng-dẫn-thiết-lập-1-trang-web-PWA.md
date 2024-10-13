@@ -248,14 +248,16 @@ Gỡ cài đặt SW và thử lại, Kết quả console log hiển thị như s
 **5.5. Sau khi kết thúc màn khởi động =)) Dưới đây là ví dụ cụ thể 1 file service worker chi tiết
 
 ```js
-importScripts("https://storage.googleapis.com/workbox-cdn/releases/5.1.2/workbox-sw.js");
-// Load all available packages
-const version = "1.0.0";
+importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
+const version = 1;
 workbox.setConfig({
     skipWaiting: false,
     clientsClaim: true,
     debug: 1
 });
+/**
+ * Tải toàn bộ package của Workbox
+ */
 const { BackgroundSyncPlugin } = workbox.backgroundSync;
 const { } = workbox.broadcastUpdate;
 const { CacheableResponsePlugin } = workbox.cacheableResponse;
@@ -264,6 +266,7 @@ const { ExpirationPlugin } = workbox.expiration;
 const { } = workbox.navigationPreload;
 const { precacheAndRoute } = workbox.precaching;
 const { } = workbox.rangeRequests;
+const { } = workbox.recipes;
 const { registerRoute, setCatchHandler } = workbox.routing;
 const {
     CacheFirst,
@@ -272,68 +275,44 @@ const {
     NetworkOnly
 } = workbox.strategies;
 const { } = workbox.streams;
-const FALLBACK_HTML_URL = self.location.pathname.replace("my-pwa-sw.js", "");
-const MANIFEST_JSON = self.location.pathname.replace("my-pwa-sw.js", "manifest.json");
-// cache name setting
+
+/**
+ * Tùy chỉnh tên của cache trong bộ nhớ
+ */
 setCacheNameDetails({
-    prefix: "custom-cache",
-    precache: "custom-precache",
+    prefix: "my-cache",
+    precache: "my-precache",
     suffix: `v${version}`,
 });
 
-// precache manifest and fallback html
+/**
+ * Lưu trữ cache file manifest.json và trang "fallback-page.html" ngay khi SW hoạt động
+ */
 precacheAndRoute([
-    { url: FALLBACK_HTML_URL, revision: null },
-    { url: MANIFEST_JSON, revision: null }
+    { url: '/fallback-page.html', revision: null },
+    { url: '/manifest.json', revision: null }
 ]);
 
-// Fallback offline page
+/**
+ * Khi cache không có và kết nối mạng không có, sử dụng cache của trang "fallback-page.html"
+ */
 setCatchHandler(({ event }) => {
     switch (event.request.destination) {
         case "document":
-            return caches.match(FALLBACK_HTML_URL);
+            return caches.match("/fallback-page.html");
             break;
         default:
             return Response.error();
     }
 });
 
-//Backgroud sync for search page offline
-const bgSyncPlugin = new BackgroundSyncPlugin("offlineQueryQueue", {
-    maxRetentionTime: 10,
-    onSync: async ({ queue }) => {
-        let entry;
-        while (entry = await queue.shiftRequest()) {
-            try {
-                const response = await fetch(entry.request);
-                const cache = await caches.open("offline-search-responses");
-                const offlineUrl = entry.request.url + "?notification=true";
-                cache.put(offlineUrl, response);
-                if (offlineUrl.includes("catalogsearch")) {
-                    showSearchNotification(offlineUrl);
-                }
-                if (offlineUrl.includes("checkout")) {
-                    showCheckoutNotification(offlineUrl);
-                }
-
-            } catch (error) {
-                await this.unshiftRequest(entry);
-                throw error;
-            }
-        }
-    }
-});
-
 /**
- * removing cache if the cache version in updated
+ * Dọn dẹp cache cũ khi phiên bản SW mới được cài đặt
  */
-
 let currentCacheNames = Object.assign(
     { precacheTemp: cacheNames.precache + "-temp" },
     cacheNames
 );
-
-// clean up old SW caches
 self.addEventListener("activate", function (event) {
     event.waitUntil(
         caches.keys().then(function (cacheNames) {
@@ -365,8 +344,32 @@ self.addEventListener(
     }
 );
 
-// runtime cache
-// 1. stylesheet
+/**
+ * registerRoute: Đọc thêm https://developer.chrome.com/docs/workbox/modules/workbox-routing#method-registerRoute
+ * CacheFirst: Đọc thêm https://developer.chrome.com/docs/workbox/modules/workbox-strategies#cache_first_cache_falling_back_to_network
+ * 
+ * Đăng ký đường dẫn thỏa mãn điều kiện bắt đầu bằng demo và search params có "notification" và giá trị là true
+ * VD: GET: https://example.com/demo?notification=true
+ *     GET: https://example.com/demo?a=b&c=d&notification=true
+ * Các đường dẫn này sẽ được áp dụng chiến lược CachFirst, tức là nếu trong cache có dữ liệu, lập tức trả về, ngược lại, thực hiện request
+ * Và được lưu kết quả với cache name là "offline-demo-responses"
+ */
+registerRoute(
+    capture = ({ url, request, sameOrigin, event }) => {
+        const notificationParam = url.searchParams.get("notification");
+        return (url.pathname.startsWith("/demo") && (notificationParam === "true"));
+    },
+    handler = new CacheFirst({
+        cacheName: "offline-demo-responses",
+    }),
+    method = 'GET'
+);
+
+/**
+ * 1. stylesheet css: Cache file css với chiến lược CacheFirst, cache name là "workbox-cache-stylesheets-v1"
+ * Chiến lược CacheFirst được bổ sung thêm plugin:
+ *   - Điều kiện để cache là response trả về phải có statusCode là 0 hoặc 200
+ */
 registerRoute(
     new RegExp("\.css$"),
     new CacheFirst({
@@ -378,7 +381,12 @@ registerRoute(
         ]
     })
 );
-// 2. js files
+/**
+ * 2. Javascript: Cache file js với chiến lược CacheFirst, cache name là "workbox-cache-javascript-v1"
+ * Chiến lược CacheFirst được bổ sung thêm plugin:
+ *   - Thời gian cache hết hạn là 30 ngày
+ *   - Điều kiện để cache là response trả về phải có statusCode là 0 hoặc 200
+ */
 registerRoute(
     new RegExp("\.js$"),
     new CacheFirst({
@@ -393,7 +401,12 @@ registerRoute(
         ]
     })
 );
-// 3. images
+/**
+ * 3. Images: Cache file ảnh với chiến lược CacheFirst, cache name là "workbox-cache-images-v1"
+ * Chiến lược CacheFirst được bổ sung thêm plugin:
+ *   - Thời gian cache hết hạn là 30 ngày
+ *   - Điều kiện để cache là response trả về phải có statusCode là 0 hoặc 200
+ */
 registerRoute(
     new RegExp("\.(png|svg|jpg|jpeg|ico|gif)$"),
     new CacheFirst({
@@ -408,7 +421,13 @@ registerRoute(
         ]
     })
 );
-// 4. html
+/**
+ * 4. Các trang kết thúc với đuôi .html: Cache trang .html với chiến lược StaleWhileRevalidate, cache name là "workbox-cache-html-v1"
+ * 
+ * Chiến lược StaleWhileRevalidate: https://developer.chrome.com/docs/workbox/modules/workbox-strategies#type-StaleWhileRevalidate
+ * Hiểu ngắn gọn là thực hiện kiểm tra cache và request tới trang cùng một lúc, nếu cache có thì trả ra kết quả cache, nếu không có cache thì lưu
+ * cache khi request mới và trả ra nội dung mới
+ */
 registerRoute(
     new RegExp("\.(html)$"),
     new StaleWhileRevalidate({
@@ -416,14 +435,16 @@ registerRoute(
     })
 );
 
-// 5. third party urls
+/**
+ * 5. Các link bên thứ 3, cũng áp dụng chiến thuật CacheFirst và plugin kiểm tra response code là 0 hoặc 200
+ */
 registerRoute(
     ({ url }) => url.origin === "https://fonts.googleapis.com" ||
         url.origin === "https://cdnjs.cloudflare.com" ||
         url.origin === "https://cdn.loom.com" ||
         url.origin === "https://storage.googleapis.com",
     new CacheFirst({
-        cacheName: "workbox-crosorigin-cache",
+        cacheName: "workbox-cross-origin-cache",
         plugins: [
             new CacheableResponsePlugin({
                 statuses: [0, 200],
@@ -432,7 +453,13 @@ registerRoute(
     })
 );
 
-// 6. Fonts
+/**
+ * 6. Fonts: Cache font với chiến lược CacheFirst, cache name là "workbox-cache-fonts-v1"
+ * Chiến lược CacheFirst được bổ sung thêm plugin:
+ *   - Thời gian cache hết hạn là 30 ngày
+ *   - Tối đa chỉ được cache 10 url, quá 10 url thì sẽ xóa url có tần suất truy cập thấp nhất
+ *   - Điều kiện để cache là response trả về phải có statusCode là 0 hoặc 200
+ */
 registerRoute(
     /\.(?:woff|woff2|ttf|otf)$/,
     new CacheFirst({
@@ -448,172 +475,11 @@ registerRoute(
         ]
     })
 );
-
-// Match url not searched
-const nonSearchUrl = ({ url, request }) => {
-    const notificationParam = url.searchParams.get("notification");
-    return (request.destination == "document" && (!url.pathname.includes("catalogsearch")) && !(notificationParam === "true"));
-};
-
-//cache non search urls
-registerRoute(
-    nonSearchUrl,
-    new NetworkFirst({
-        cacheName: `workbox-cache-document-v${version}`,
-        plugins: [
-            new ExpirationPlugin({
-                maxEntries: 20,
-            }),
-            new CacheableResponsePlugin({
-                statuses: [0, 200],
-            })
-        ],
-    })
-);
-
-//Match search url
-const matchSearchUrl = ({ url, request }) => {
-    const notificationParam = url.searchParams.get("notification");
-    return (request.destination == "document"
-        && (url.pathname.includes("catalogsearch")) 
-        && !(notificationParam === "true"));
-};
-
-registerRoute(
-    matchSearchUrl,
-    new NetworkOnly({
-        plugins: [bgSyncPlugin]
-    })
-);
-
-const matchNotificationUrl = ({ url }) => {
-    const notificationParam = url.searchParams.get("notification");
-    return (url.pathname.includes("catalogsearch") && (notificationParam === "true"));
-};
-
-registerRoute(
-    matchNotificationUrl,
-    new CacheFirst({
-        cacheName: "offline-search-responses",
-    })
-);
-
-function showSearchNotification(notificationUrl) {
-    if (Notification.permission) {
-        self.registration.showNotification("Your search is ready!", {
-            body: "Click to see you search result",
-            icon: "",
-            data: {
-                url: notificationUrl
-            }
-        });
-    }
-}
-
-function showCheckoutNotification(notificationUrl) {
-    if (Notification.permission) {
-        self.registration.showNotification("Your checkout is ready!", {
-            body: "Click to see you checkout result",
-            icon: "",
-            data: {
-                url: notificationUrl
-            }
-        });
-    }
-}
-
-self.addEventListener("notificationclick", function (event) {
-    event.notification.close();
-    var url;
-    if (event.notification.data) {
-        url = event.notification.data.url;
-    } else {
-        url = event.notification.actions[0].action;
-    }
-    event.waitUntil(
-        clients.openWindow(url)
-    );
-});
-
-/**
- * listener for push notification
- */
-self.addEventListener(
-    "push",
-    function (event) {
-        Logging(event.data);
-        Logging(event.data.text());
-        try {
-            var dataa = JSON.parse(event.data.json().data.notification);
-            event.waitUntil(
-                self.registration.showNotification(
-                    dataa.title,
-                    {
-                        body: dataa.body,
-                        icon: dataa.icon,
-                        vibrate: 1,
-                        actions: dataa.actions
-                    }
-                )
-            );
-        } catch (e) {
-            try {
-                var dataa = JSON.parse(event.data.text());
-                dataa = dataa.data.notification;
-                event.waitUntil(
-                    self.registration.showNotification(
-                        dataa.title,
-                        {
-                            body: dataa.body,
-                            icon: dataa.icon,
-                            vibrate: 1,
-                            actions: dataa.actions
-                        }
-                    )
-                );
-            } catch (e) {
-                event.waitUntil(
-                    self.registration.showNotification(
-                        event.data.text()
-                    )
-                );
-            }
-        }
-    }
-);
-
-
-/**
- * Logging function to log
- *
- * @param {mixed} $log
- */
-function Logging() {
-    var canLog = 0;
-    if (canLog) {
-        console.log(arguments);
-    }
-};
-
-function ext(url) {
-    return (url = url.substr(1 + url.lastIndexOf("/")).split("?")[0]).split("#")[0].substr(url.lastIndexOf("."));
-}
-
-function isValidHttpUrl(string) {
-    let url;
-
-    try {
-        url = new URL(string);
-    } catch (_) {
-        return false;
-    }
-
-    return url.protocol === "http:" || url.protocol === "https:";
-}
 ```
 
 Gỡ cài đặt SW và tải lại trang
-![image](https://github.com/user-attachments/assets/bd68800e-9d48-4a8d-8393-eeaef75772ab)
 
+![image](https://github.com/user-attachments/assets/937c5019-86ba-4ea2-a372-8e6878d5ab1b)
+![image](https://github.com/user-attachments/assets/da58ce9d-eee3-474f-b844-da78a7c59f8e)
 
-(to be continue...)
+Full code: 
