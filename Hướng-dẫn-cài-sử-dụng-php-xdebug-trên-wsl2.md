@@ -1,4 +1,7 @@
 ## 1. File wslboot.bat: chạy một số cài đặt cần thiết cho việc tạo kết nối giữa ubuntu và window. NHỚ CHẠY VỚI QUYỀN QUẢN TRỊ CỦA WINDOWS
+
+> Note: Nếu tất cả các bước dưới đây đều không được, có khả năng cao tường lửa vẫn chặn kết nối giữa wsl và windows, trong trường hợp đó, có thể tắt tường lửa
+
 Kiểm tra Ethernet adapter
 ```
 # Chạy command line kiểm tra
